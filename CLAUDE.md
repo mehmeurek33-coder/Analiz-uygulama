@@ -271,8 +271,9 @@ Raporlarken:
   Açıklama da kitaptan (göç 17): `sorular.aciklama_kitap` = [{yol,w,h}] sütun parçaları (`soru_goruntu.py --aciklama`,
   B2 `tts-mikrobiyoloji/kitap/<id>-kN.webp`); varsa açıklama bunlarla, "Metin olarak göster" ile blok/metin.
   Blok görselleri `gorsel_kirp.py` ile kenarları kırpılmış (22.11, HATALAR B45; önceki bloklar scratchpad `duzen/bloklar_yedek.json`).
-  **22.11 itibarıyla bütün kitaplar kitap görünümünde** (TTS Mikro 1506/1525 — 17 eksik taranan sayfa + 2 konumsuz metin
-  görünümünde; Meditus Mikro 999, TTS Farma 1390, Meditus Farma 1102). B2: `<kaynak-klasör>/kitap/<id>.webp`, `-kN.webp`.
+  **Bütün kitaplar kitap görünümünde** (TTS Mikro 1525/1525: 36. baskıda eksik taranan sayfalardaki 17 soru ve 2 konumsuz
+  soru 13.12'de **35. baskı PDF'inden** (yüklemeler, 1-bit 200 dpi, sayfalar ters) elle kırpıldı ×1,95 büyütülüp yumuşatıldı; açıklamaları
+  da (eski 4 ton görüntüleri bulanıktı). Araç ve koordinatlar scratchpad `eksik09/kes.py`; Meditus Mikro 999, TTS Farma 1390, Meditus Farma 1102). B2: `<kaynak-klasör>/kitap/<id>.webp`, `-kN.webp`.
   Kullanıcı isteği: soru metniyle artık uğraşılmaz (metne dönüştürme yok), açıklamada "Doğru cevap" satırı görünür, kalem
   işaretleri (TTS Farma) kalır. Kırpma kuralları ve denetimleri HATALAR B44–B50; yeni kitapta: OCR → yapı → `soru_goruntu.py`
   (soru + `--aciklama`) → denetim bayraklılarına + rastgele panoya gözle bak → yeni hata türü = yeni kural + negatif test.
