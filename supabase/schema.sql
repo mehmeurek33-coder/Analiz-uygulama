@@ -810,3 +810,50 @@ alter table public.sorular add column if not exists aciklama_kitap jsonb;
 -- ---------------------------------------------------------------- göç 18: kitap görüntüsünün boyutu
 -- Çözüm ekranı görüntü inmeden yerini ayırır (geç yükleme kaydırmayı oynatmasın): <img width height>.
 alter table public.sorular add column if not exists soru_kitap_w integer, add column if not exists soru_kitap_h integer;
+
+-- ---------------------------------------------------------------- göç 19: boş yeni tur ilerlemeyi gölgelemesin
+-- Bölüm bitirildikten sonra "Tekrar çöz" ile açılan ama hiç soru çözülmeyen tur en son tur olduğu için ilerleme
+-- "0 soru" görünüyordu (13.12, TTS Mikro 08). Gösterilen tur: soru çözülmüş en son zincir; yeni turda ilk soru
+-- çözülünce o öne geçer. "Devam et" yine açık turu döndürür (api/deneme `yarim`).
+create or replace view public.v_set_ilerleme with (security_invoker = true) as
+with zincir as (
+  -- her (kullanıcı, set, zincir): kapsanan farklı soru, son cevaba göre doğru, bitti mi
+  select d.user_id, d.set_id, coalesce(d.zincir_id, d.id) as zincir,
+         min(d.created_at) as basladi, max(d.bitti_at) as bitti_at, bool_and(d.bitti_at is not null) as hepsi_bitti
+  from public.denemeler d where d.set_id is not null
+  group by 1, 2, 3
+), kapsam as (
+  select z.user_id, z.set_id, z.zincir, z.basladi, z.bitti_at, z.hepsi_bitti,
+         count(distinct c.soru_id) filter (where c.isaretlenen is not null or c.aciklama_bakildi) as cevaplanan,
+         count(distinct c.soru_id) filter (where c.dogru is true) as dogru
+  from zincir z
+  join public.denemeler d on d.set_id = z.set_id and d.user_id = z.user_id and coalesce(d.zincir_id, d.id) = z.zincir
+  left join public.cevaplar c on c.deneme_id = d.id
+  group by 1, 2, 3, 4, 5, 6
+), boyut as (
+  select set_id, count(*) as soru from public.sorular group by set_id
+), tam as (
+  select k.*, (k.hepsi_bitti and k.cevaplanan >= b.soru) as tamam from kapsam k join boyut b on b.set_id = k.set_id
+)
+select distinct on (d.user_id, d.set_id)
+  d.user_id, d.set_id, st.ders, d.id as deneme_id,
+  b.soru as soru_sayisi,                                   -- setin soru sayısı (tur boyu değil)
+  case when sz.tamam then d.bitti_at end as bitti_at,      -- yalnızca zincir bütün soruları kapsayınca dolu
+  d.bitti_at as tur_bitti_at,                              -- son turun kendisi bitti mi
+  sz.cevaplanan, sz.dogru,
+  sb.bitti_at as son_bitis_at, b.soru as son_bitis_soru, sb.dogru as son_bitis_dogru,
+  (select count(*) from tam t where t.user_id = d.user_id and t.set_id = d.set_id and t.tamam) as bitis_sayisi,
+  sb.cevaplanan as son_bitis_cevaplanan,
+  coalesce(d.zincir_id, d.id) as zincir_id
+from public.denemeler d
+join public.soru_setleri st on st.id = d.set_id
+join boyut b on b.set_id = d.set_id
+join tam sz on sz.user_id = d.user_id and sz.set_id = d.set_id and sz.zincir = coalesce(d.zincir_id, d.id)
+left join lateral (
+  select t.bitti_at, t.cevaplanan, t.dogru from tam t
+  where t.user_id = d.user_id and t.set_id = d.set_id and t.tamam
+  order by t.bitti_at desc limit 1
+) sb on true
+where d.set_id is not null
+order by d.user_id, d.set_id, (sz.cevaplanan > 0) desc, d.created_at desc;
+grant select on public.v_set_ilerleme to authenticated, service_role;
