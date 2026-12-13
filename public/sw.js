@@ -2,7 +2,7 @@
 // - Görseller (/b2/file/...): bağlantıdaki geçici jeton (?Authorization=) yok sayılır, yol anahtar olur;
 //   bir kez inen görüntü tablette kalır, tekrar açılışta ağa gitmeden gelir. 7 günden eskiyse arka planda tazelenir.
 // - Uygulama dosyaları (/_next/static/, adları içerik özetli): önce önbellek.
-// - Sayfalar: önce ağ; ağ yoksa (ya da 8 sn'de yanıt gelmezse) son açılan hâli.
+// - Sayfalar: önce ağ; yalnızca ağ yoksa son açılan hâli (sayfada 'eski' uyarısıyla).
 // - POST istekleri (cevap kaydı) buraya girmez; çevrimdışı cevaplar sayfadaki kuyrukta bekler (src/lib/cevrimdisi.ts).
 const GORSEL = "gorsel-v1";
 const STATIK = "statik-v1";
@@ -10,7 +10,6 @@ const SAYFA = "sayfa-v1";
 const VERI = "veri-v1"; // sayfanın kendisi yazar: bölümlerin soru verisi (internetsiz açılış için)
 const TUTULAN = [GORSEL, STATIK, SAYFA, VERI];
 const TAZELE_MS = 7 * 24 * 3600 * 1000;
-const SAYFA_BEKLE_MS = 8000;
 
 self.addEventListener("install", () => self.skipWaiting());
 
@@ -30,7 +29,7 @@ self.addEventListener("fetch", (e) => {
   if (u.origin !== self.location.origin) return;
   if (u.pathname.startsWith("/b2/file/")) e.respondWith(gorsel(e, r, u));
   else if (u.pathname.startsWith("/_next/static/")) e.respondWith(statik(r));
-  else if (r.mode === "navigate" && !u.pathname.startsWith("/api/")) e.respondWith(sayfa(r, u));
+  else if (r.mode === "navigate" && !u.pathname.startsWith("/api/")) e.respondWith(sayfa(e, r, u));
 });
 
 // Arka plan indirmesi (Background Fetch, /indir sayfası): bitince ya da kısmen bitince inenleri önbelleğe yaz
@@ -117,32 +116,30 @@ async function budamaDene(c, sinir) {
   }
 }
 
-async function sayfa(r, u) {
+// Eski (önbellekten) sunulan sayfalar: sayfa sorunca "eski" uyarısı gösterir (CevrimdisiKayit)
+const eskiler = new Set();
+self.addEventListener("message", (e) => {
+  if (e.data === "sa-eski-mi" && e.source) e.source.postMessage({ tur: "sa-eski", eski: eskiler.has(e.source.id) });
+});
+
+// Önce ağ; önbellekteki hâl YALNIZCA ağ hiç yoksa (istek hata verirse). Yavaş ağda eski sayfa göstermek ilerlemeyi
+// eski gösterebiliyordu (HATALAR D9), bu yüzden süre sınırı yok: internet varsa her zaman güncel sayfa.
+async function sayfa(e, r, u) {
   const anahtar = u.origin + u.pathname;
   const c = await caches.open(SAYFA);
-  const ag = fetch(r).then(async (y) => {
+  try {
+    const y = await fetch(r);
     if (y.status === 200 && y.type === "basic" && !y.redirected) {
       await c.put(anahtar, y.clone());
       budamaDene(c, 200);
     }
     return y;
-  });
-  const eski = c.match(anahtar);
-  try {
-    return await Promise.race([
-      ag,
-      new Promise((coz, red) =>
-        setTimeout(async () => {
-          // Ağ yavaş: elde eski hâli varsa onu ver, yoksa ağı beklemeye devam et
-          const k = await eski;
-          if (k) coz(k);
-          else ag.then(coz, red);
-        }, SAYFA_BEKLE_MS),
-      ),
-    ]);
   } catch {
-    const k = await eski;
-    if (k) return k;
+    const k = await c.match(anahtar);
+    if (k) {
+      if (e.resultingClientId) eskiler.add(e.resultingClientId);
+      return k;
+    }
     return new Response(CEVRIMDISI, { headers: { "Content-Type": "text/html; charset=utf-8" } });
   }
 }

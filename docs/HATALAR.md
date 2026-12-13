@@ -88,6 +88,7 @@ maddeler o kontrol listesinin gerekçesidir. Yeni hata bulunca buraya ekle.
 | D6 | Bir kez doğru yapınca soru tekrar listesinden düşüyordu | Aralıklı tekrar (kutu 0-4, 2/7/21 gün) |
 | D7 | Bölüm yarıda "Bitir"lenince "Tamamlandı" görünüyor, "Tekrar çöz" en baştan başlatıyordu (kullanıcı, 22.11, Bakteri Genetiği 15/28) | Tur zinciri (göç 15): tamamlanma = zincirdeki turların bütün soruları kapsaması; "Devam et" kalan sorularla devam tur, "Baştan" yeni zincir. Yanlışlıkla açılan boş tur silindi |
 | D8 | Bölüm bitince açılan ama hiç çözülmeyen yeni tur ilerlemeyi "0 soru" gösteriyordu (kullanıcı, 13.12, TTS Mikro 08: bitirdikten 47 sn sonra "Tekrar çöz") | Göç 19: `v_set_ilerleme` soru çözülmüş en son zinciri gösterir; boş tur ilk cevapta öne geçer |
+| D9 | İlerleme eski görünebiliyordu (kullanıcı, 13.12, tablet): servis çalışanı ağ 8 sn'de yanıt vermezse sayfanın eski kopyasını veriyordu; geri tuşu Next istemci önbelleğindeki eski sayfayı gösteriyordu; oturum düşünce giriş sayfasına yönlendirme "kaydedildi" sayılıp kuyruktaki cevap atılabiliyordu | Eski kopya yalnızca ağ HİÇ yoksa ve sayfada uyarıyla (`sw.js` `sa-eski`); `TazeTut` aynı sunucu damgasını ikinci kez görürse sayfayı tazeler (panel, ders, deneme); yönlendirme = oturum hatası, cevap tablette bekler; gönderilmemiş cevap varsa her sayfada uyarı + "Şimdi gönder" |
 
 ## E. Depolama ve veri işlemleri
 

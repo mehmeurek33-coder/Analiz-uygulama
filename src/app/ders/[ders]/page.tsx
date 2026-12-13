@@ -17,6 +17,7 @@ import {
 } from "@/lib/oncelik";
 import { oturumKullanicisi, sunucuIstemcisi } from "@/lib/supabase/server";
 import type { SoruSeti } from "@/lib/tipler";
+import TazeTut from "@/components/TazeTut";
 
 export const dynamic = "force-dynamic";
 
@@ -113,6 +114,7 @@ export default async function DersSayfasi({ params }: { params: Promise<{ ders: 
 
   return (
     <div className="space-y-6">
+      <TazeTut damga={crypto.randomUUID()} />
       <div>
         <Link href="/" className="text-sm text-silik hover:text-metin">
           ← Panel

@@ -48,6 +48,24 @@ export function kuyrukDinle(f: () => void) {
 }
 
 let bosaltma: Promise<boolean> | null = null;
+const HATA = "sa-kuyruk-hata";
+
+/** Kuyruk neden gönderilemedi: "ag" (internet yok), "oturum" (401, yeniden giriş gerekir), "sunucu" (5xx). */
+export function kuyrukHatasi(): string | null {
+  try {
+    return localStorage.getItem(HATA);
+  } catch {
+    return null;
+  }
+}
+function hataYaz(h: string | null) {
+  try {
+    if (h) localStorage.setItem(HATA, h);
+    else localStorage.removeItem(HATA);
+  } catch {
+    /* */
+  }
+}
 
 /** Kuyruktakileri sırayla gönderir. Hepsi gittiyse true; ağ yoksa ya da sunucu hata verdiyse false (iş kalır). */
 export function kuyruguBosalt(): Promise<boolean> {
@@ -56,7 +74,10 @@ export function kuyruguBosalt(): Promise<boolean> {
     try {
       for (;;) {
         const l = kuyrukOku();
-        if (l.length === 0) return true;
+        if (l.length === 0) {
+          hataYaz(null);
+          return true;
+        }
         const is = l[0];
         let durum: number;
         try {
@@ -66,12 +87,19 @@ export function kuyruguBosalt(): Promise<boolean> {
             body: JSON.stringify(is.govde),
             credentials: "same-origin",
           });
-          durum = c.status;
+          // Oturum düşünce ara katman giriş sayfasına yönlendirir (200 HTML): kaydedildi sanıp atma
+          durum = c.redirected ? 401 : c.status;
         } catch {
+          hataYaz("ag");
+          window.dispatchEvent(new Event(OLAY));
           return false; // ağ yok
         }
         // 401: oturum düşmüş, 5xx: sunucu geçici; iş kalır. Diğer 4xx (ör. bitmiş deneme): gönderilemez, atılır.
-        if (durum === 401 || durum >= 500) return false;
+        if (durum === 401 || durum >= 500) {
+          hataYaz(durum === 401 ? "oturum" : "sunucu");
+          window.dispatchEvent(new Event(OLAY));
+          return false;
+        }
         const simdi = kuyrukOku();
         if (simdi.length && simdi[0].url === is.url && JSON.stringify(simdi[0].govde) === JSON.stringify(is.govde)) simdi.shift();
         kuyrukYaz(simdi);
@@ -93,9 +121,9 @@ export function gecici(e: unknown, durum?: number) {
  * Dönen değer: sunucu yanıtı (ağdan gittiyse) ya da "kuyrukta".
  */
 export async function kaydet(url: string, govde: Is["govde"]): Promise<Response | "kuyrukta"> {
-  if (kuyrukOku().length > 0) {
+  // Bekleyen iş varsa önce onlar gitsin (sıra korunur); gidemezse bu da arkalarına girer
+  if (kuyrukOku().length > 0 && !(await kuyruguBosalt())) {
     kuyrukYaz([...kuyrukOku(), { url, govde }]);
-    void kuyruguBosalt();
     return "kuyrukta";
   }
   try {
@@ -106,6 +134,12 @@ export async function kaydet(url: string, govde: Is["govde"]): Promise<Response 
       credentials: "same-origin",
     });
     if (gecici(null, c.status)) {
+      kuyrukYaz([...kuyrukOku(), { url, govde }]);
+      return "kuyrukta";
+    }
+    // Oturum düşmüş (giriş sayfasına yönlendirildi): kaybolmasın, tablette beklesin; uyarı yeniden giriş ister
+    if (c.redirected || c.status === 401) {
+      hataYaz("oturum");
       kuyrukYaz([...kuyrukOku(), { url, govde }]);
       return "kuyrukta";
     }

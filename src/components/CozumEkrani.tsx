@@ -7,7 +7,7 @@ import AciklamaKutusu, { type AciklamaBlogu, type KitapParcasi } from "@/compone
 import SoruKoku from "@/components/SoruKoku";
 import Gorsel from "@/components/Gorsel";
 import HataBildir from "@/components/HataBildir";
-import { bekleyenSayisi, bolumGorselleri, gorselleriIndir, izSil, izYaz, kaydet, kuyrukDinle, kuyruguBosalt, sonDenemeSil } from "@/lib/cevrimdisi";
+import { bolumGorselleri, gorselleriIndir, izSil, izYaz, kaydet, kuyruguBosalt, sonDenemeSil } from "@/lib/cevrimdisi";
 
 export type Sonuc = {
   dogru: boolean | null;
@@ -97,19 +97,6 @@ export default function CozumEkrani({
   const [genelHata, setGenelHata] = useState<string | null>(null);
   const [gecenSn, setGecenSn] = useState(0);
   const sonIslem = useRef<number>(Date.now());
-  // Tablette bekleyen (internetsiz yapılmış) kayıtlar
-  const [kuyrukta, setKuyrukta] = useState(0);
-  useEffect(() => {
-    const guncelle = () => setKuyrukta(bekleyenSayisi(denemeId));
-    guncelle();
-    const kaldir = kuyrukDinle(guncelle);
-    const cevrimici = () => void kuyruguBosalt();
-    window.addEventListener("online", cevrimici);
-    return () => {
-      kaldir();
-      window.removeEventListener("online", cevrimici);
-    };
-  }, [denemeId]);
   const [indirme, setIndirme] = useState<{ biten: number; toplam: number; hatali?: number; bitti?: boolean } | null>(null);
   async function tableteIndir() {
     const sonuc = await gorselleriIndir(bolumGorselleri(sorular), (biten, toplam) => setIndirme({ biten, toplam }));
@@ -377,12 +364,6 @@ export default function CozumEkrani({
           })}
         </div>
       </details>
-
-      {kuyrukta > 0 && (
-        <p className="rounded-lg border border-orta/40 bg-orta/10 px-3 py-2 text-xs text-orta">
-          İnternet yok: {kuyrukta} işlem tablette bekliyor, bağlantı gelince kendiliğinden kaydedilecek.
-        </p>
-      )}
 
       {/* İnternetsiz çözmek için: bölümün bütün görüntülerini tablete indir */}
       <div className="flex flex-wrap items-center gap-2 text-xs text-silik">

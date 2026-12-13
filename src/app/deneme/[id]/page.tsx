@@ -1,5 +1,6 @@
 import { redirect } from "next/navigation";
 import CozumYukleyici from "@/components/CozumYukleyici";
+import TazeTut from "@/components/TazeTut";
 import { oturumKullanicisi, sunucuIstemcisi } from "@/lib/supabase/server";
 
 export const dynamic = "force-dynamic";
@@ -22,5 +23,11 @@ export default async function DenemePage({ params }: { params: Promise<{ id: str
   }
   if (deneme.bitti_at) redirect(`/sonuc/${id}`);
 
-  return <CozumYukleyici denemeId={id} ad={deneme.ad} anlik={Boolean(deneme.anlik)} />;
+  // Geri tuşuyla bitmiş bölüme dönülürse tazelenir: sunucu sonuç sayfasına yönlendirir
+  return (
+    <>
+      <TazeTut damga={crypto.randomUUID()} />
+      <CozumYukleyici denemeId={id} ad={deneme.ad} anlik={Boolean(deneme.anlik)} />
+    </>
+  );
 }

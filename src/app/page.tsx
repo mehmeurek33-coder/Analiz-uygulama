@@ -19,6 +19,7 @@ import { ONCELIK_ALANLARI, ONCELIKLI_KONU_SAYISI, oncelikSatiri, payDagit } from
 import { oturumKullanicisi, sunucuIstemcisi } from "@/lib/supabase/server";
 import type { Deneme, SoruSeti } from "@/lib/tipler";
 import { pdfYuklemeAcik } from "@/lib/ozellikler";
+import TazeTut from "@/components/TazeTut";
 
 export const dynamic = "force-dynamic";
 
@@ -96,6 +97,7 @@ export default async function Panel() {
 
   return (
     <div className="space-y-6">
+      <TazeTut damga={crypto.randomUUID()} />
       <div>
         <h1 className="text-xl font-bold sm:text-2xl">Panel</h1>
         <p className="ince mt-1">Son 7 günün özeti</p>

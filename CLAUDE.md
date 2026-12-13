@@ -281,7 +281,8 @@ Raporlarken:
   `deney/kayip_konum.json`, `yeni/ekle/yeni_harita.json` (yeni-<aday>). Kalem işaretli TTS Farmakoloji'de dikkat.
 - **Tablette önbellek / internetsiz (23.11):** `public/sw.js` (servis çalışanı, `CevrimdisiKayit` kaydeder): görseller
   yol anahtarıyla (jeton yok sayılır) tablette kalır, 7 günden eskiyse arka planda tazelenir; `/_next/static` önce önbellek;
-  sayfalar önce ağ (8 sn) sonra son hâli. `src/lib/cevrimdisi.ts`: cevap/emin/bakıldı kaydı ağ yokken localStorage kuyruğunda
+  sayfalar önce ağ, eski hâli YALNIZCA ağ yoksa (uyarı bandıyla; süre sınırı yok, HATALAR D9). Gönderilmemiş cevap
+  varsa `CevrimdisiKayit` her sayfada uyarı gösterir; panel/ders/deneme sayfalarında `TazeTut` geri tuşundaki eski sayfayı tazeler. `src/lib/cevrimdisi.ts`: cevap/emin/bakıldı kaydı ağ yokken localStorage kuyruğunda
   (`kaydet`), bağlantı gelince sırayla gider; bölüm verisi Cache API `veri-v1`'de, internetsiz açılışta yerel izle tamamlanır;
   "⇩ Bölümü tablete indir" bölümün görüntülerini, **`/indir` sayfası** (üst menü "İndir") ders/kaynak bazında ya da hepsini
   (kitap görünümü ≈ 11.000 dosya, ~770 MB) indirir; sayfa görüntüyü doğrudan `gorsel-v1` önbelleğine yazar, inenler atlanır,
