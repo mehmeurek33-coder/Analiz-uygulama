@@ -311,7 +311,7 @@ Raporlarken:
   - `v_konu_oncelik` (göç 12): ustalık = (2 + Σw·başarı)/(4 + Σw), w = e^(−gün/30); önem = ln(1+konu sorusu)/
     ln(1+derste en büyük konu); güven = kanıt/(kanıt+4); öncelik = [önem·(1−ustalık)·(0,25+0,75·güven)
     + 0,10·√açık hata (≤0,3) + 0,08·√vadesi gelen (≤0,25)] / (1 + son 36 saatteki cevap/20)
-    (+0,15·önem hiç çalışılmamışsa). Tek yanlış konuyu takıntı yapmasın diye: az kanıtta eksiklik
+    (+0,15·önem hiç çalışılmamışsa). (Göç 20: önem = √(sınavda beklenen soru oranı), hata katkıları önemle ölçeklenir.) Tek yanlış konuyu takıntı yapmasın diye: az kanıtta eksiklik
     küçük sayılır, hata katkısı karekökle azalır, yeni çok çalışılan konu geri çekilir ve denemede az
     çalışılmış konu en fazla max(3, 1,5×çözülen) soru alır. "Öncelikli konular" denemesi: çalışılmış en öncelikli 6 konu, soru payı
     öncelikle orantılı (`payDagit`); konu içinde sıra: vadesi gelen → hiç çözülmemiş → en eski bilinen.
@@ -323,11 +323,21 @@ Raporlarken:
   `v_set_ilerleme.bitti_at` dolar ("Tamamlandı"); `tur_bitti_at` son turun kendisi, `soru_sayisi` setin soru sayısı,
   `cevaplanan`/`dogru` zincirdeki farklı sorular. `son_bitis_*` son tamamlanmış zincir; tekrar turu yarıda kalsa da görünür.
   Hiç soru çözülmeden bitirilen anlık tur kaydedilmez (bitir rotası siler, `silindi: true`).
+- **Sınav planı (göç 20, `src/lib/plan.ts`, `planVeri.ts`, `/plan`, panelde "Bugünün planı"):** günlük tek düğme (`mod: "plan"`).
+  - Konu ağırlığı dışarıdan alınmaz: `sorular.sinav_yillari` (metindeki "(Sonbahar 2019)" etiketi, tetikleyici doldurur) →
+    `v_soru_sinav` (`cekirdek` = dersin son 10 yılı, `saklanan` = son 2 yıl) → `v_konu_sinav.beklenen` = sınav başına soru.
+    Etiketsiz ders (50'den az) eşit pay (200/11) alır. **Yeni TTS kitabında kök etiketi korunmalı**, yoksa ağırlık ölçülemez.
+  - `kazanc` = 1,25 × beklenen × (1 − ustalık). `v_konu_oncelik.onem` artık √(beklenen / en yüksek), dersler arası karşılaştırılabilir.
+  - Plan = tekrar + hafıza yoklaması (bir kez doğru yapılan soru 21/45/90 gün sonra) + yeni; paylar `FAZLAR` (sınava >45, 45-15,
+    ≤14 gün). Tekrar birikirse payı büyür (en çok %60). Adaylar `plan_adaylari()`; aynı gün aynı sonucu verir. Tur `denemeler.plan_gun`.
+  - Tarih ve günlük hedef `calisma_plani` (satır yoksa ilk gelecek TUS + 40 soru). Süreli prova (`mod: "prova"`,
+    `prova_sorulari()`, `denemeler.sure_siniri_sn`, `v_prova`): 81 sn/soru, sonuç sonda.
+  - Net → puan çevrimi yapılmaz (standart puan; güvenilir resmî kaynak yok). Hiç çözülmemiş konu için net tahmini gösterilmez.
 - **Yedek:** Vercel cron (`vercel.json`, 3 günde bir 03:17 TR) → `GET /api/yedek` (`CRON_SECRET`) →
   `src/lib/yedek.ts`: her tablo `yedekler/<YYYY-MM-DD_HHmm>/<tablo>.json.gz` (gizli depo, son 10).
   `/yedek` sayfasında (üst menüde "Yedek") liste, indirme, "Şimdi yedekle". Geri yükleme: kullanıcı dosyaları gönderir,
   Claude JSON'dan `insert ... on conflict (id) do nothing` (ya da `do update`) SQL'i üretip çalıştırır;
-  sıra: kullanici_profil, soru_setleri, sorular, denemeler, cevaplar, soru_bildirimleri.
+  sıra: kullanici_profil, soru_setleri, sorular, denemeler, cevaplar, soru_bildirimleri, calisma_plani.
 - **İki mod** (`soru_setleri.tur`, `denemeler.anlik`):
   - Soru bankası (`calisma`, varsayılan): her şık anında kontrol edilir, cevap kilitlenir, yanlışta açıklama
     açılır. Anahtar ve açıklama sayfayla önceden gelir (anında geri bildirim), kayıt arka planda yapılır.

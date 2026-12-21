@@ -20,6 +20,8 @@ import { oturumKullanicisi, sunucuIstemcisi } from "@/lib/supabase/server";
 import type { Deneme, SoruSeti } from "@/lib/tipler";
 import { pdfYuklemeAcik } from "@/lib/ozellikler";
 import TazeTut from "@/components/TazeTut";
+import PlanKarti from "@/components/PlanKarti";
+import { planDurumu } from "@/lib/planVeri";
 
 export const dynamic = "force-dynamic";
 
@@ -32,7 +34,7 @@ export default async function Panel() {
   const baslangic = donemBaslangici("hafta")!;
   const onceki = oncekiDonemAraligi("hafta")!;
 
-  const [setlerQ, denemelerQ, perfQ, soruSayisiQ, oncekiQ, ilerlemeQ, havuzQ, kaynakQ, tekrarQ, acikQ, oncelikQ] = await Promise.all([
+  const [setlerQ, denemelerQ, perfQ, soruSayisiQ, oncekiQ, ilerlemeQ, havuzQ, kaynakQ, tekrarQ, acikQ, oncelikQ, plan] = await Promise.all([
     // Panelde yalnızca dersi belirsiz setler listelenir; dersli setler ders sayfasında
     supabase.from("soru_setleri").select("*").is("ders", null).order("ad", { ascending: true }),
     supabase
@@ -54,6 +56,7 @@ export default async function Panel() {
       .gt("deneme", 0)
       .order("oncelik", { ascending: false })
       .limit(ONCELIKLI_KONU_SAYISI),
+    planDurumu(supabase),
   ]);
 
   // set_id -> en son oturumdaki ilerleme
@@ -100,8 +103,9 @@ export default async function Panel() {
       <TazeTut damga={crypto.randomUUID()} />
       <div>
         <h1 className="text-xl font-bold sm:text-2xl">Panel</h1>
-        <p className="ince mt-1">Son 7 günün özeti</p>
       </div>
+
+      {toplamSoru > 0 && <PlanKarti durum={plan} detayBagi />}
 
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
         <IstatistikKarti
@@ -124,7 +128,7 @@ export default async function Panel() {
         <h2 className="font-semibold">Genel deneme · tüm dersler</h2>
         <p className="mb-3 text-xs text-silik">Tek bir derse özel denemeler için aşağıdan dersi aç.</p>
         <div className="grid gap-3 sm:grid-cols-3">
-          <DenemeBaslat mod="rastgele" adet={20} etiket="Rastgele 20 soru" aciklama="Bütün derslerden karışık" />
+          <DenemeBaslat mod="rastgele" adet={20} etiket="Rastgele 20 soru" aciklama="Bütün derslerden karışık" ikincil />
           <DenemeBaslat
             mod="zayif"
             adet={20}

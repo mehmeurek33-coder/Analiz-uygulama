@@ -4,7 +4,7 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { sonDenemeOku, sonDenemeYaz } from "@/lib/cevrimdisi";
 
-type Mod = "rastgele" | "zayif" | "yanlis" | "tumu" | "konu";
+type Mod = "rastgele" | "zayif" | "yanlis" | "tumu" | "konu" | "plan" | "prova";
 
 export default function DenemeBaslat({
   mod,
@@ -58,7 +58,7 @@ export default function DenemeBaslat({
       }
       const veri = await cevap.json();
       if (!cevap.ok) throw new Error(veri.hata || "Deneme başlatılamadı.");
-      if (mod === "tumu") sonDenemeYaz(anahtar, veri.id);
+      if (mod === "tumu" || mod === "plan") sonDenemeYaz(anahtar, veri.id);
       router.push(`/deneme/${veri.id}`);
     } catch (e) {
       setHata(e instanceof Error ? e.message : "Hata");

@@ -1,12 +1,14 @@
 import { NextResponse } from "next/server";
 import { ONCELIK_ALANLARI, ONCELIKLI_KONU_SAYISI, oncelikSatiri, payDagit } from "@/lib/oncelik";
+import { SORU_BASI_SN } from "@/lib/plan";
+import { planDurumu } from "@/lib/planVeri";
 import { oturumKullanicisi, sunucuIstemcisi } from "@/lib/supabase/server";
 
 export const maxDuration = 60;
 
 type Govde = {
   setId?: string | null;
-  mod?: "tumu" | "rastgele" | "zayif" | "yanlis" | "konu";
+  mod?: "tumu" | "rastgele" | "zayif" | "yanlis" | "konu" | "plan" | "prova";
   adet?: number;
   ad?: string;
   ders?: string;
@@ -84,7 +86,23 @@ export async function POST(request: Request) {
     }
   }
 
-  if (mod === "konu") {
+  let planGun: string | null = null;
+  let sureSiniri: number | null = null;
+  if (mod === "plan") {
+    // Günün planı (src/lib/plan.ts). Bugün açılmış ve bitmemiş plan varsa ona devam.
+    const d = await planDurumu(supabase);
+    if (d.acik) return NextResponse.json({ id: d.acik.id, soruSayisi: d.acik.soru_sayisi, devam: true });
+    if (d.hata) return NextResponse.json({ hata: d.hata }, { status: 500 });
+    soruIdleri = d.plan.soruIdleri;
+    planGun = d.bugun;
+  } else if (mod === "prova") {
+    // Süreli prova: sınav dağılımıyla, TUS temposunda (soru başına 81 sn), sonuçlar bitince
+    const { data, error } = await supabase.rpc("prova_sorulari", { adet: Math.min(limit, 100) });
+    if (error) return NextResponse.json({ hata: error.message }, { status: 500 });
+    soruIdleri = karistir(((data ?? []) as { soru_id: string }[]).map((x) => x.soru_id));
+    anlik = false;
+    sureSiniri = soruIdleri.length * SORU_BASI_SN;
+  } else if (mod === "konu") {
     // Tek bir ders/konudan: önce tekrar zamanı gelenler, sonra hiç çözülmemişler, sonra en eski çözülenler
     if (!ders || !konu) {
       return NextResponse.json({ hata: "Ders ve konu gerekli." }, { status: 400 });
@@ -199,6 +217,8 @@ export async function POST(request: Request) {
       soru_sayisi: soruIdleri.length,
       anlik,
       zincir_id: zincirId,
+      plan_gun: planGun,
+      sure_siniri_sn: sureSiniri,
     })
     .select("id")
     .single();
@@ -333,7 +353,7 @@ function karistir<T>(dizi: T[]): T[] {
 }
 
 function bugunMetni() {
-  return new Date().toLocaleDateString("tr-TR", { day: "2-digit", month: "long" });
+  return new Date().toLocaleDateString("tr-TR", { day: "2-digit", month: "long", timeZone: "Europe/Istanbul" });
 }
 
 function varsayilanAd(mod: string) {
@@ -344,6 +364,8 @@ function varsayilanAd(mod: string) {
     rastgele: "Rastgele deneme",
     zayif: "Öncelikli konular",
     yanlis: "Yanlışlarım tekrarı",
+    plan: "Günün planı",
+    prova: "Süreli prova",
   };
   return `${adlar[mod] ?? "Deneme"} - ${tarih}`;
 }

@@ -11,7 +11,7 @@ import { sonucSatirlari } from "@/lib/denemeVeri";
 import { sablonHaritasi } from "@/lib/gorselYardim";
 import { gorselSablonuAl, veriIstemcisi } from "@/lib/veriIstemci";
 
-type Deneme = { id: string; ad: string; bitti_at: string | null };
+type Deneme = { id: string; ad: string; bitti_at: string | null; basladi_at?: string; sure_siniri_sn?: number | null };
 
 /** Sonuç sayfası: soru verisi tarayıcıda doğrudan Supabase'den (Vercel'den geçmez, HATALAR E10). */
 export default function SonucGovde({ deneme }: { deneme: Deneme }) {
@@ -100,6 +100,15 @@ function SonucIcerik({ deneme, sonuclar }: { deneme: Deneme; sonuclar: SonucSati
         />
       </div>
 
+      {deneme.sure_siniri_sn && deneme.bitti_at && deneme.basladi_at && (
+        <ProvaOzeti
+          net={net}
+          soru={sonuclar.length}
+          gecenSn={Math.round((Date.parse(deneme.bitti_at) - Date.parse(deneme.basladi_at)) / 1000)}
+          sinirSn={deneme.sure_siniri_sn}
+        />
+      )}
+
       {anahtarsiz > 0 && (
         <p className="rounded-xl border border-orta/40 bg-orta/10 px-3 py-2 text-sm text-orta">
           {anahtarsiz} sorunun cevap anahtarı bilinmiyor, bunlar orana katılmadı. Seti düzenleyerek
@@ -129,5 +138,20 @@ function SonucIcerik({ deneme, sonuclar }: { deneme: Deneme; sonuclar: SonucSati
         </Link>
       </div>
     </div>
+  );
+}
+
+/** Süreli prova: net yüzdesi ve süre. Net = doğru − yanlış/4 (TUS kuralı). */
+function ProvaOzeti({ net, soru, gecenSn, sinirSn }: { net: number; soru: number; gecenSn: number; sinirSn: number }) {
+  const dk = (sn: number) => Math.round(sn / 60);
+  const asti = gecenSn > sinirSn;
+  return (
+    <p className="rounded-xl border border-cizgi bg-kart px-3 py-2 text-sm">
+      Süreli prova: <span className="font-semibold">{soru} soruda {net.toFixed(2)} net</span> (100 soruluk testte ~
+      {Math.max(0, Math.round((net / soru) * 100))} nete denk).{" "}
+      <span className={asti ? "text-orta" : "text-silik"}>
+        Süre {dk(gecenSn)} dk, sınır {dk(sinirSn)} dk{asti ? ": sınavda bu tempo yetişmez." : "."}
+      </span>
+    </p>
   );
 }

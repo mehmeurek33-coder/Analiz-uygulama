@@ -55,6 +55,8 @@ export type CozumSorusu = {
   aciklamaBakildi?: boolean;
 };
 
+const saat = (sn: number) => `${Math.floor(sn / 60)}:${String(sn % 60).padStart(2, "0")}`;
+
 /**
  * Sorular alt alta listelenir.
  * - anlik = false (deneme): şık işaretlenir/değiştirilir, sonuçlar test bitince.
@@ -66,11 +68,14 @@ export default function CozumEkrani({
   ad,
   anlik,
   sorular,
+  sureBitis = null,
 }: {
   denemeId: string;
   ad: string;
   anlik: boolean;
   sorular: CozumSorusu[];
+  /** Süreli prova: sürenin dolduğu an (ms). Süre sınavdaki gibi durmaz; dolunca uyarır, kendiliğinden bitirmez. */
+  sureBitis?: number | null;
 }) {
   const router = useRouter();
   const [cevaplar, setCevaplar] = useState<Record<string, string | null>>(() =>
@@ -107,6 +112,9 @@ export default function CozumEkrani({
     const t = setInterval(() => setGecenSn((s) => s + 1), 1000);
     return () => clearInterval(t);
   }, []);
+
+  // gecenSn her saniye değiştiği için kalan süre de yenilenir
+  const kalanSn = sureBitis === null ? null : Math.max(0, Math.round((sureBitis - Date.now()) / 1000));
 
   const isaretli = useMemo(() => Object.values(cevaplar).filter(Boolean).length, [cevaplar]);
   // Boş bırakılıp geçilen (son cevaplanan sorudan önceki işaretsiz) sorular
@@ -317,7 +325,13 @@ export default function CozumEkrani({
                 </>
               )}
               {" · "}
-              {Math.floor(gecenSn / 60)}:{String(gecenSn % 60).padStart(2, "0")}
+              {kalanSn === null ? (
+                saat(gecenSn)
+              ) : kalanSn > 0 ? (
+                <span className={kalanSn < 300 ? "font-semibold text-orta" : "text-metin"}>kalan {saat(kalanSn)}</span>
+              ) : (
+                <span className="font-semibold text-zayif">süre doldu, Bitir&apos;e bas</span>
+              )}
             </p>
           </div>
           <button type="button" className="btn-ikincil px-3 py-1.5 text-xs" onClick={() => setOnay(true)}>

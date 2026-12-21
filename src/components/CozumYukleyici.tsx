@@ -13,7 +13,18 @@ const BEKLE_MS = 10000;
  * Çözüm ekranı: sorular tarayıcıda doğrudan Supabase'den (Vercel'den geçmez, HATALAR E10). Her açılışta tablete
  * de kaydedilir; internet yoksa (ya da yanıt gecikirse) bölüm tabletteki kopyadan açılır (src/lib/cevrimdisi.ts).
  */
-export default function CozumYukleyici({ denemeId, ad, anlik }: { denemeId: string; ad: string; anlik: boolean }) {
+export default function CozumYukleyici({
+  denemeId,
+  ad,
+  anlik,
+  sureBitis = null,
+}: {
+  denemeId: string;
+  ad: string;
+  anlik: boolean;
+  /** Süreli prova: sürenin dolduğu an (ms) */
+  sureBitis?: number | null;
+}) {
   const [sorular, setSorular] = useState<CozumSorusu[] | null>(null);
   const [yerel, setYerel] = useState(false);
   const [hata, setHata] = useState<string | null>(null);
@@ -84,7 +95,7 @@ export default function CozumYukleyici({ denemeId, ad, anlik }: { denemeId: stri
           Tabletteki kopyadan açıldı (internet yok ya da yavaş). Cevapların tablette saklanır, bağlantı gelince kaydedilir.
         </p>
       )}
-      <CozumEkrani denemeId={denemeId} ad={ad} anlik={anlik} sorular={sorular} />
+      <CozumEkrani denemeId={denemeId} ad={ad} anlik={anlik} sorular={sorular} sureBitis={sureBitis} />
     </>
   );
 }

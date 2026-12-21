@@ -857,3 +857,286 @@ left join lateral (
 where d.set_id is not null
 order by d.user_id, d.set_id, (sz.cevaplanan > 0) desc, d.created_at desc;
 grant select on public.v_set_ilerleme to authenticated, service_role;
+-- ---------------------------------------------------------------- göç 20: sınav planı (TUS algoritması)
+-- Konunun sınavdaki ağırlığı kitaptaki "(Sonbahar 2019)" etiketlerinden ölçülür, dışarıdan alınmaz.
+-- sorular.sinav_yillari metinden tetikleyiciyle dolar (yedekten geri yüklemede ek iş gerekmez).
+create or replace function public.sinav_yillari_bul(metin text) returns int[]
+language sql immutable set search_path = public as $$
+  select array_agg(distinct y order by y) from (
+    select case when length(m[1]) = 4 then m[1]::int
+                when m[1]::int > 50 then 1900 + m[1]::int else 2000 + m[1]::int end as y
+    from regexp_matches(coalesce(metin, ''), 'bahar\s*[-–—.,'']*\s*(\d{4}|\d{2})(?!\d)', 'gi') m
+  ) t where y between 1985 and 2040;
+$$;
+alter table public.sorular add column if not exists sinav_yillari int[];
+create or replace function public.sinav_yillari_yaz() returns trigger
+language plpgsql set search_path = public as $$
+begin
+  new.sinav_yillari := public.sinav_yillari_bul(new.metin);
+  return new;
+end $$;
+drop trigger if exists sinav_yillari_tetik on public.sorular;
+create trigger sinav_yillari_tetik before insert or update of metin on public.sorular
+  for each row execute function public.sinav_yillari_yaz();
+update public.sorular set sinav_yillari = public.sinav_yillari_bul(metin)
+ where sinav_yillari is distinct from public.sinav_yillari_bul(metin);
+
+-- Sınav tarihi ve günlük soru hedefi (satır yoksa uygulamadaki varsayılan: src/lib/plan.ts)
+create table if not exists public.calisma_plani (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null unique references auth.users(id) on delete cascade,
+  sinav_tarihi date not null,
+  gunluk_hedef int not null default 40 check (gunluk_hedef between 10 and 200),
+  updated_at timestamptz not null default now()
+);
+alter table public.calisma_plani enable row level security;
+drop policy if exists "kendi plani" on public.calisma_plani;
+create policy "kendi plani" on public.calisma_plani
+  for all using (user_id = auth.uid()) with check (user_id = auth.uid());
+grant select, insert, update, delete on public.calisma_plani to authenticated;
+grant all on public.calisma_plani to service_role;
+
+-- plan_gun: günün planı olarak açılan tur (aynı gün ikinci kez açılmaz). sure_siniri_sn: süreli prova.
+alter table public.denemeler add column if not exists plan_gun date;
+alter table public.denemeler add column if not exists sure_siniri_sn int;
+
+-- Konu başına sınavda beklenen soru. Pencere: dersin etiketli son 10 yılı (20 sınav).
+--   ders_soru = pencere etiketi / 20 (50'den az etiket varsa eşit pay: 200 soru / 11 ders ≈ 18)
+--   beklenen  = ders_soru × (pencere etiketi + 0,05 × havuz) / dersteki toplamı   (havuz payı yumuşatma)
+-- cekirdek = penceredeki sorular; saklanan = son 2 yıl, provaya ayrılır (sınava 45 gün kalana dek).
+create or replace view public.v_soru_sinav with (security_invoker = true) as
+with y as (
+  select id, user_id, ders, konu, sinav_yillari, (select max(x) from unnest(sinav_yillari) x) as yil
+  from public.sorular
+),
+d as (select user_id, ders, max(yil) as son_yil from y group by 1, 2)
+select y.id as soru_id, y.user_id, y.ders, y.konu, y.yil,
+       coalesce((select count(*) from unnest(y.sinav_yillari) x where x > d.son_yil - 10), 0)::int as pencere,
+       coalesce(y.yil > d.son_yil - 10, false) as cekirdek,
+       coalesce(y.yil > d.son_yil - 2, false) as saklanan
+from y join d on d.user_id = y.user_id and d.ders is not distinct from y.ders;
+grant select on public.v_soru_sinav to authenticated, service_role;
+
+create or replace view public.v_konu_sinav with (security_invoker = true) as
+with k as (
+  select user_id, ders, konu, count(*) as soru, sum(pencere) as pencere,
+         count(*) filter (where cekirdek) as cekirdek
+  from public.v_soru_sinav group by 1, 2, 3
+),
+d as (
+  select user_id, ders, sum(pencere) as dp, sum(pencere + 0.05 * soru) as pay
+  from k group by 1, 2
+)
+select k.user_id, k.ders, k.konu, k.soru, k.pencere, k.cekirdek,
+       (case when d.dp >= 50 then d.dp / 20.0 else 200.0 / 11 end)
+         * (k.pencere + 0.05 * k.soru) / nullif(d.pay, 0) as beklenen
+from k join d on d.user_id = k.user_id and d.ders is not distinct from k.ders;
+grant select on public.v_konu_sinav to authenticated, service_role;
+
+-- Konu önceliği: önem artık sınavda beklenen soru (dersler arasında da karşılaştırılabilir).
+--   önem   = √(beklenen / en yüksek beklenen)
+--   kazanç = 1,25 × beklenen × (1 − ustalık): konu tam öğrenilirse gelecek net (yanlış → doğru = +1,25)
+--   hata ve vade katkısı da önemle ölçeklenir: az sorulan konunun hataları listeyi doldurmasın
+drop view if exists public.v_konu_oncelik;
+create view public.v_konu_oncelik with (security_invoker = true) as
+with sinav as (
+  select *, max(beklenen) over (partition by user_id) as en_cok from public.v_konu_sinav
+),
+agirlik as (
+  select user_id, ders, konu,
+         sum(exp(-extract(epoch from (now() - zaman)) / 86400.0 / 30.0)) as w,
+         sum(exp(-extract(epoch from (now() - zaman)) / 86400.0 / 30.0) * basari) as wb,
+         count(*) as deneme, count(distinct soru_id) as cozulen,
+         count(*) filter (where zaman > now() - interval '36 hours') as son36
+  from public.v_cevap_olay group by 1, 2, 3
+),
+cek as (
+  select o.user_id, o.ders, o.konu, count(distinct o.soru_id) as cekirdek_cozulen
+  from public.v_cevap_olay o join public.v_soru_sinav s on s.soru_id = o.soru_id and s.cekirdek
+  group by 1, 2, 3
+),
+durum as (
+  select user_id, ders, konu,
+         count(*) filter (where acik_hata) as acik_hata,
+         count(*) filter (where acik_hata and sonraki_tekrar <= now()) as vadesi_gelen,
+         count(*) filter (where kutu >= 4 and not bilinen) as ogrenilen
+  from public.v_soru_durum group by 1, 2, 3
+),
+h as (
+  select hv.user_id, hv.ders, hv.konu, hv.soru, hv.cekirdek, hv.beklenen,
+         greatest(hv.cekirdek - coalesce(c.cekirdek_cozulen, 0), 0) as cekirdek_kalan,
+         coalesce(a.cozulen, 0) as cozulen, coalesce(a.deneme, 0) as deneme, coalesce(a.son36, 0) as son36,
+         (2 + coalesce(a.wb, 0)) / (4 + coalesce(a.w, 0)) as ust,
+         coalesce(a.w, 0) as w,
+         coalesce(d.acik_hata, 0) as acik_hata, coalesce(d.vadesi_gelen, 0) as vadesi_gelen,
+         coalesce(d.ogrenilen, 0) as ogrenilen,
+         sqrt(hv.beklenen / nullif(hv.en_cok, 0)) as onem
+  from sinav hv
+  left join agirlik a on a.user_id = hv.user_id and a.ders = hv.ders and a.konu = hv.konu
+  left join cek c on c.user_id = hv.user_id and c.ders = hv.ders and c.konu = hv.konu
+  left join durum d on d.user_id = hv.user_id and d.ders = hv.ders and d.konu = hv.konu
+)
+select user_id, ders, konu, soru, cozulen, deneme, son36,
+       round(ust::numeric, 3) as ustalik,
+       round(w::numeric, 2) as kanit,
+       acik_hata, vadesi_gelen, ogrenilen,
+       round(onem::numeric, 3) as onem,
+       round((
+         (onem * (1 - ust) * (0.25 + 0.75 * w / (w + 4))
+          + (0.3 + 0.7 * onem) * (least(0.10 * sqrt(acik_hata), 0.30) + least(0.08 * sqrt(vadesi_gelen), 0.25))
+         ) / (1 + son36 / 20.0)
+         + case when deneme = 0 then 0.15 * onem else 0 end
+       )::numeric, 3) as oncelik,
+       round(beklenen::numeric, 2) as beklenen,
+       round((1.25 * beklenen * (1 - ust))::numeric, 2) as kazanc,
+       cekirdek, cekirdek_kalan
+from h;
+grant select on public.v_konu_oncelik to authenticated, service_role;
+
+-- Günün planı için adaylar; karışımı src/lib/plan.ts kurar. Seçim aynı gün içinde sabittir (rastgelelik yok).
+--   tekrar: vadesi gelen hatalar (bugün yapılan hata yarına kalır); başlamış tekrarlar (kutu ≥ 1) önce,
+--           sonra sınavda çok sorulan konu. Son 14 günde aralık 3 güne iner.
+--   hafiza: hiç yanlış yapılmamış soru da unutulur: 1 doğrudan 21, 2'den 45, 3+'dan 90 gün sonra yoklama
+--           (son 14 günde 10 gün).
+--   yeni  : çekirdek (son 10 yıl) bitene kadar yalnızca çekirdek sorular, sonra kalan havuz. Konu sırası
+--           kazanç × (0,3 + 0,7 × çekirdekten kalan pay): büyük konu bitirilmeden diğerleri de başlasın.
+create or replace function public.plan_adaylari(son_tur boolean default false, saklanan_acik boolean default false)
+returns table (tur text, soru_id uuid, ders text, konu text, sira int, puan numeric)
+language sql stable security invoker set search_path = public as $$
+  with bugun as (select (date_trunc('day', now() at time zone 'Europe/Istanbul')) at time zone 'Europe/Istanbul' as t0),
+  -- materialized: görünümler satır başına yeniden hesaplanmasın (3 sn → ~0,1 sn)
+  oncelik as materialized (select * from v_konu_oncelik where user_id = auth.uid()),
+  cozulen as materialized (select distinct o.soru_id from v_cevap_olay o where o.user_id = auth.uid()),
+  sinav as materialized (select * from v_soru_sinav where user_id = auth.uid()),
+  ham as materialized (select * from v_soru_durum where user_id = auth.uid()),
+  durum as (
+    select d.*, coalesce(k.beklenen, 0) as beklenen
+    from ham d left join oncelik k on k.ders = d.ders and k.konu = d.konu
+  ),
+  tekrar as (
+    select 'tekrar'::text, d.soru_id, d.ders, d.konu,
+           (row_number() over (order by (d.kutu > 0) desc, d.beklenen desc, d.sonraki_tekrar, d.soru_id))::int as sira,
+           round(d.beklenen::numeric, 2)
+    from durum d, bugun
+    where d.acik_hata and d.son_zaman < bugun.t0
+      and (d.sonraki_tekrar <= now() or (son_tur and d.son_zaman < now() - interval '3 days'))
+  ),
+  hafiza as (
+    select 'hafiza'::text, d.soru_id, d.ders, d.konu,
+           (row_number() over (order by d.beklenen desc, d.son_zaman, d.soru_id))::int as sira,
+           round(d.beklenen::numeric, 2)
+    from durum d
+    where d.bilinen and d.son_zaman < now() - case
+      when son_tur then interval '10 days'
+      when d.deneme_sayisi >= 3 then interval '90 days'
+      when d.deneme_sayisi = 2 then interval '45 days'
+      else interval '21 days' end
+  ),
+  cozulmemis as materialized (
+    select s.* from sinav s
+    where (saklanan_acik or not s.saklanan)
+      and not exists (select 1 from cozulen o where o.soru_id = s.soru_id)
+  ),
+  cek as (select coalesce(bool_or(cekirdek), false) as var from cozulmemis),
+  konular as materialized (
+    select o.ders, o.konu,
+           o.kazanc / (1 + o.son36 / 20.0)
+             * case when cek.var then 0.3 + 0.7 * count(*) / greatest(o.cekirdek, 1) else 1 end as puan
+    from oncelik o cross join cek
+    join cozulmemis s on s.ders = o.ders and s.konu = o.konu and (s.cekirdek or not cek.var)
+    group by o.ders, o.konu, o.kazanc, o.son36, o.cekirdek, cek.var
+    order by 3 desc limit 25
+  ),
+  yeni as (
+    select 'yeni'::text, s.soru_id, s.ders, s.konu,
+           (row_number() over (partition by s.ders, s.konu
+              order by s.yil desc nulls last, md5(s.soru_id::text)))::int as sira,
+           round(k.puan::numeric, 3)
+    from cek, cozulmemis s join konular k on k.ders = s.ders and k.konu = s.konu
+    where s.cekirdek or not cek.var
+  )
+  select * from (
+    (select * from tekrar where sira <= 200)
+    union all (select * from hafiza where sira <= 200)
+    union all (select * from yeni where sira <= 20)
+  ) z order by 1, 6 desc, 5;
+$$;
+grant execute on function public.plan_adaylari(boolean, boolean) to authenticated, service_role;
+
+-- Süreli prova sorusu: sınav dağılımına göre, çözülmemişlerden; provaya ayrılan son 2 yıl önce gelir
+create or replace function public.prova_sorulari(adet int default 40)
+returns table (soru_id uuid, ders text)
+language sql volatile security invoker set search_path = public as $$
+  with dagilim as (
+    select ders, sum(beklenen) as b, sum(sum(beklenen)) over () as t
+    from v_konu_sinav where user_id = auth.uid() group by ders
+  ),
+  aday as (
+    select s.soru_id, s.ders,
+           row_number() over (partition by s.ders order by
+             (exists (select 1 from v_cevap_olay o where o.soru_id = s.soru_id and o.user_id = s.user_id)),
+             s.saklanan desc, s.cekirdek desc, random()) as sira
+    from v_soru_sinav s
+    join sorular q on q.id = s.soru_id and q.dogru_cevap is not null and q.vaka_metni is null
+    where s.user_id = auth.uid()
+  )
+  select a.soru_id, a.ders from aday a join dagilim d on d.ders = a.ders
+  where a.sira <= ceil(adet * d.b / d.t)
+  order by a.sira / (d.b / d.t) limit least(adet, 100);
+$$;
+grant execute on function public.prova_sorulari(int) to authenticated, service_role;
+
+create or replace view public.v_prova with (security_invoker = true) as
+select d.id, d.user_id, d.ad, d.bitti_at, d.soru_sayisi, d.sure_siniri_sn,
+       count(*) filter (where c.dogru) as dogru,
+       count(*) filter (where c.dogru is false and c.isaretlenen is not null) as yanlis,
+       count(*) filter (where c.isaretlenen is null) as bos,
+       least(extract(epoch from d.bitti_at - d.basladi_at), 86400)::int as gecen_sn
+from public.denemeler d join public.cevaplar c on c.deneme_id = d.id
+where d.sure_siniri_sn is not null and d.bitti_at is not null
+group by d.id;
+grant select on public.v_prova to authenticated, service_role;
+-- Soru durumu tek geçişte (göç 11 ile aynı sonuç). Eski hâl soruyu kendi cevaplarıyla yeniden birleştiriyordu:
+-- süre çözülen sorunun karesiyle artıyordu (290 soruda 0,3 sn; 3.000 soruda ~30 sn olurdu).
+create or replace view public.v_soru_durum with (security_invoker = true) as
+with sirali as (
+  select o.*, row_number() over (partition by user_id, soru_id order by zaman desc) as rn
+  from public.v_cevap_olay o
+),
+isaretli as (
+  select s.*, min(rn) filter (where basari < 1) over (partition by user_id, soru_id) as ilk_hata_rn from sirali s
+),
+ozet as (
+  select user_id, soru_id, max(ders) as ders, max(konu) as konu,
+         count(*) as deneme_sayisi,
+         bool_or(basari < 1) as hata_var,
+         count(*) filter (where basari < 1) as hata_sayisi,
+         max(zaman) as son_zaman,
+         -- seri: son hatadan sonraki emin doğrular
+         count(distinct (zaman at time zone 'Europe/Istanbul')::date)
+           filter (where rn < coalesce(ilk_hata_rn, 1000000)) as gun,
+         extract(epoch from max(zaman) filter (where rn < coalesce(ilk_hata_rn, 1000000))
+                          - min(zaman) filter (where rn < coalesce(ilk_hata_rn, 1000000))) / 86400.0 as aralik
+  from isaretli group by user_id, soru_id
+),
+kutulu as (
+  select z.*,
+         case when not z.hata_var then 4
+              else least(z.gun, 4,
+                         case when coalesce(z.aralik, 0) >= 15 then 4
+                              when coalesce(z.aralik, 0) >= 4.5 then 3
+                              else 2 end)
+         end as kutu
+  from ozet z
+)
+select user_id, soru_id, ders, konu, deneme_sayisi, hata_sayisi, son_zaman, kutu,
+       not hata_var as bilinen,
+       case when not hata_var then null
+            when kutu = 0 then son_zaman
+            when kutu = 1 then son_zaman + interval '2 days'
+            when kutu = 2 then son_zaman + interval '7 days'
+            when kutu = 3 then son_zaman + interval '21 days'
+            else null end as sonraki_tekrar,
+       hata_var and kutu < 4 as acik_hata
+from kutulu;
+grant select on public.v_soru_durum to authenticated, service_role;

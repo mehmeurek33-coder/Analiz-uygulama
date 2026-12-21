@@ -8,8 +8,8 @@
  *
  * Konu düzeyi (v_konu_oncelik):
  *   ustalık = (2 + Σ w·başarı) / (4 + Σ w), w = e^(-gün/30): yeni cevaplar ağır basar, az veride %50
- *   önem    = ln(1 + konudaki soru) / ln(1 + dersin en kalabalık konusu): çok sorulan konu önemli
- *   öncelik = [önem·(1 − ustalık)·(0,25 + 0,75·güven) + 0,10·√açık hata + 0,08·√vadesi gelen]
+ *   önem    = √(sınavda beklenen soru / en yüksek beklenen) (göç 20; kitaptaki son 10 yıl etiketleri)
+ *   öncelik = [önem·(1 − ustalık)·(0,25 + 0,75·güven) + (0,3 + 0,7·önem)·(0,10·√açık hata + 0,08·√vadesi gelen)]
  *             / (1 + son 36 saatteki cevap / 20)   (güven = kanıt/(kanıt+4); tek yanlış takıntı yapmaz)
  * Konu içinde farklı kaynakların soruları sırayla karışır (api/deneme konudanSec).
  */
@@ -28,10 +28,17 @@ export type KonuOncelik = {
   son36: number;
   onem: number;
   oncelik: number;
+  /** Bir sınavda bu konudan beklenen soru (kitaptaki son 10 yıl etiketlerinden) */
+  beklenen: number;
+  /** Konu tam öğrenilirse gelebilecek net */
+  kazanc: number;
+  /** Son 10 yılda sorulmuş sorular ve bunlardan hiç çözülmemişler */
+  cekirdek: number;
+  cekirdek_kalan: number;
 };
 
 export const ONCELIK_ALANLARI =
-  "ders, konu, soru, cozulen, deneme, son36, ustalik, kanit, acik_hata, vadesi_gelen, ogrenilen, onem, oncelik";
+  "ders, konu, soru, cozulen, deneme, son36, ustalik, kanit, acik_hata, vadesi_gelen, ogrenilen, onem, oncelik, beklenen, kazanc, cekirdek, cekirdek_kalan";
 
 /** PostgREST numeric alanları metin döndürür: sayıya çevir. */
 export function oncelikSatiri(x: Record<string, unknown>): KonuOncelik {
@@ -50,6 +57,10 @@ export function oncelikSatiri(x: Record<string, unknown>): KonuOncelik {
     son36: s("son36"),
     onem: s("onem"),
     oncelik: s("oncelik"),
+    beklenen: s("beklenen"),
+    kazanc: s("kazanc"),
+    cekirdek: s("cekirdek"),
+    cekirdek_kalan: s("cekirdek_kalan"),
   };
 }
 

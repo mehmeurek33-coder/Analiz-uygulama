@@ -14,7 +14,7 @@ export default async function DenemePage({ params }: { params: Promise<{ id: str
 
   const { data: deneme } = await supabase
     .from("denemeler")
-    .select("id, ad, soru_sayisi, bitti_at, anlik")
+    .select("id, ad, soru_sayisi, basladi_at, bitti_at, anlik, sure_siniri_sn")
     .eq("id", id)
     .single();
 
@@ -27,7 +27,14 @@ export default async function DenemePage({ params }: { params: Promise<{ id: str
   return (
     <>
       <TazeTut damga={crypto.randomUUID()} />
-      <CozumYukleyici denemeId={id} ad={deneme.ad} anlik={Boolean(deneme.anlik)} />
+      <CozumYukleyici
+        denemeId={id}
+        ad={deneme.ad}
+        anlik={Boolean(deneme.anlik)}
+        sureBitis={
+          deneme.sure_siniri_sn ? Date.parse(deneme.basladi_at) + Number(deneme.sure_siniri_sn) * 1000 : null
+        }
+      />
     </>
   );
 }
