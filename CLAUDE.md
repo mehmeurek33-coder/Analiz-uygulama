@@ -137,6 +137,14 @@ select id from auth.users order by created_at limit 1;
 8. **Kullanıcıya özet ver:** eklenen soru sayısı, ders/konu dağılımı, anahtarsız ya da atlanan
    sorular. Panelde set "hazır" olarak görünür.
 
+## Soru paketleri (yalnızca Tüm TUS Soruları kitapları)
+
+Kullanıcı kararı (22.12.2026): yüklenen **her TTS kitabında ve yalnızca TTS'de** aynı bilgiyi soran sorular paketlenir
+(MediTUS ve diğer kaynaklarda yapılmaz). Paketler TUS 78 uygulamasında çalışır; kural, kod ve adımlar o özel depoda
+`docs/paketler.md`. Özet: bütün sorular tek tek okunur; ölçüt "bu soruyu bilen, açıklama okumadan diğerini de kesin yapar mı?";
+aynı konu yetmez, şüphede paket yok; bütün paketler ikinci kez okunur. Paket listesi (soru metni) bu repoya konmaz.
+Durum: Mikrobiyoloji hazır (221 paket, yayın bekliyor), sırada Farmakoloji.
+
 ## Konu başlıkları: Şampiyonların Notu
 
 Kullanıcı tekrarlarını TUSDATA **Şampiyonların Notu** kitaplarından yapıyor. Her dersin konu listesi
