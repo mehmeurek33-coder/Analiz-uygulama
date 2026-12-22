@@ -143,7 +143,7 @@ Kullanıcı kararı (22.12.2026): yüklenen **her TTS kitabında ve yalnızca TT
 (MediTUS ve diğer kaynaklarda yapılmaz). Paketler TUS 78 uygulamasında çalışır; kural, kod ve adımlar o özel depoda
 `docs/paketler.md`. Özet: bütün sorular tek tek okunur; ölçüt "bu soruyu bilen, açıklama okumadan diğerini de kesin yapar mı?";
 aynı konu yetmez, şüphede paket yok; bütün paketler ikinci kez okunur. Paket listesi (soru metni) bu repoya konmaz.
-Durum: Mikrobiyoloji hazır (221 paket, yayın bekliyor), sırada Farmakoloji.
+Durum: Mikrobiyoloji (221 paket) ve Farmakoloji (202 paket) hazır, ikisi de yayın bekliyor. Sıradaki TTS kitabı yüklenince aynı kural.
 
 ## Konu başlıkları: Şampiyonların Notu
 
