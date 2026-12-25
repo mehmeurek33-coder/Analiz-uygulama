@@ -28,7 +28,7 @@ Değiştirmek istersen tek dosya: `src/lib/mufredat.ts`.
 **1. Claude ile (varsayılan, API anahtarı gerekmez).** Soru PDF'ini Claude Code oturumuna
 gönderirsin; Claude soruları birebir çıkarır, TUSDATA müfredatına göre etiketler ve
 `scripts/soru-ekle.ts` ile doğrudan veritabanına ekler. Ayrıştırma Claude aboneliğinden gider,
-API faturası çıkmaz. Yöntemin tamamı ve analiz sorguları `CLAUDE.md` içinde; yeni bir oturum da
+API faturası çıkmaz. Yöntemin tamamı ve analiz sorguları `docs/SORU-ANALIZ.md` içinde; yeni bir oturum da
 aynı kuralları uygular.
 
 **2. Uygulama içinden (isteğe bağlı).** `ANTHROPIC_API_KEY` tanımlarsan menüde "PDF Yükle"
@@ -151,7 +151,8 @@ src/app/deneme/[id]          çözme ekranı
 src/app/sonuc/[id]           sonuç ve soru soru inceleme
 src/app/analiz               günlük / haftalık / aylık analiz
 scripts/soru-ekle.ts         Claude'un çıkardığı soruları veritabanına ekleyen araç
-CLAUDE.md                    Claude için yöntem: PDF aktarma kuralları, analiz sorguları
+CLAUDE.md                    Claude için kısa kurallar
+docs/SORU-ANALIZ.md          Yöntem: PDF aktarma kuralları, analiz sorguları
 ```
 
 ## Güvenlik

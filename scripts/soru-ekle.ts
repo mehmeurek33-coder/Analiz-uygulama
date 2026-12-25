@@ -1,7 +1,7 @@
 /**
  * Claude Code oturumunda PDF'ten çıkarılan soruları veritabanına ekleyen SQL'i üretir.
  *
- * Kullanım (ayrıntı için CLAUDE.md):
+ * Kullanım (ayrıntı için docs/SORU-ANALIZ.md):
  *   node --experimental-strip-types --no-warnings scripts/soru-ekle.ts \
  *        <girdi.json> <kullanici_id> [--set <mevcut_set_id>] [--serbest] > istek.json
  *   curl -sS -X POST "https://api.supabase.com/v1/projects/<ref>/database/query" \

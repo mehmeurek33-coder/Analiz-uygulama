@@ -13,13 +13,13 @@ soruları ayıklayıp veritabanına ekleyen, kullanıcının çözdüğü, konu 
 (Next.js + Supabase + Vercel + Backblaze B2 + Cloudflare Worker). Kod hazır; altyapıyı kullanıcının kendi
 hesaplarında kuracak, sonra kitaplarını işleyeceksin.
 
-**Önemli:** Repodaki `CLAUDE.md` orijinal sahibinin kurulumuna göre yazıldı. Oradaki Supabase proje kimliği
+**Önemli:** Repodaki `docs/SORU-ANALIZ.md` orijinal sahibinin kurulumuna göre yazıldı. Oradaki Supabase proje kimliği
 (`lbprozrznswlyqwybenw`), adresler (`analiz-uygulama.vercel.app`, `tusanaliz...workers.dev`), Vercel proje
 kimliği, B2 kova adı ve "Yüklü kitap" notları **başkasına ait — onlara asla istek atma**. Çalışma yöntemi,
-kurallar, OCR hattı ve hata protokolleri ise aynen geçerli. Kurulumun sonunda (adım 9) `CLAUDE.md`'yi bu
+kurallar, OCR hattı ve hata protokolleri ise aynen geçerli. Kurulumun sonunda (adım 9) `docs/SORU-ANALIZ.md`'yi bu
 kullanıcının değerleriyle güncelleyeceksin.
 
-Kurallar (CLAUDE.md'deki gibi):
+Kurallar (docs/SORU-ANALIZ.md'deki gibi):
 - Kullanıcı büyük olasılıkla telefondan bakıyor: bir sitede yapacağı her adım için **doğrudan link** ver, kısa yaz.
 - **Anahtar, şifre, token yazdırma; sohbete yapıştırmasını isteme.** Ağ anahtarları için `request_credential`
   formunu, Vercel/Cloudflare'e girilecek değerler için ilgili sitenin ayar sayfasını kullan.
@@ -146,7 +146,7 @@ Doğrula: `select id from auth.users;` tek satır.
 
 ## 8. Kaynaklardan soru aktarma — dikkat edilecek her şey
 
-Asıl iş burada. Genel protokol `CLAUDE.md` → "PDF geldiğinde: önce denetim" ve "PDF → soru aktarma";
+Asıl iş burada. Genel protokol `docs/SORU-ANALIZ.md` → "PDF geldiğinde: önce denetim" ve "PDF → soru aktarma";
 araçlar `scripts/ocr/` (`README.md`'de akış). Hepsini oku. Aşağıdakiler bu kaynaklarda **gerçekten yaşanmış**
 hatalardan çıkarıldı (ayrıntı: `docs/HATALAR.md`, her satırda neden ve önlem var).
 
@@ -209,7 +209,7 @@ hatalardan çıkarıldı (ayrıntı: `docs/HATALAR.md`, her satırda neden ve ö
 - Her bölümde numara 1'den başlar; her bölüm uygulamada ayrı set: `"TTS <Ders> · NN Bölüm adı"`,
   kaynak `"Tüm TUS Soruları"`. İçindekiler → `bolumler.py` (örnek: `bolumler_ornek_tts_mikro.py`). Kitap sayfası ↔
   PDF sayfası kaymasını birkaç sayfadan hesapla; kayma değişiyorsa sayfa eksik/çifttir.
-- Yeni baskıda en yeni sınav soruları eklenir; eski baskı da işlenmişse eşleştir (CLAUDE.md "Yeni baskı geldiğinde").
+- Yeni baskıda en yeni sınav soruları eklenir; eski baskı da işlenmişse eşleştir (docs/SORU-ANALIZ.md "Yeni baskı geldiğinde").
 - Konu etiketi: TTS bölümleri Şampiyonların Notu başlıklarına neredeyse bire bir denk gelir (örnek eşleme dosyada).
 - Açıklamalarda tablo ve şemalar çok: blok açıklama (metin + yalnızca kendisi kadar kırpılmış şekil/tablo) şart.
 
@@ -237,12 +237,13 @@ hatalardan çıkarıldı (ayrıntı: `docs/HATALAR.md`, her satırda neden ve ö
 
 - Soru kitabı değil; **içindekiler** sayfası dersin konu listesidir (`src/lib/mufredat.ts`, Mikrobiyoloji örnek).
   Kullanıcı içindekiler fotoğrafı gönderince o dersin bloğunu yeniden yaz ve mevcut soruları yeni başlıklara taşı
-  (CLAUDE.md "Konu başlıkları").
+  (docs/SORU-ANALIZ.md "Konu başlıkları").
 
 ---
 
-## 9. CLAUDE.md'yi bu kullanıcıya uyarla (kurulum bitince)
+## 9. docs/SORU-ANALIZ.md'yi bu kullanıcıya uyarla (kurulum bitince)
 
+- Kökteki `CLAUDE.md`: "Hangi uygulama?" ve "Soru paketleri" bölümleri orijinal sahibine özel, sil.
 - "Veritabanı erişimi": kendi `ref`'i ve bölgesi.
 - "Mevcut durum": canlı adres, Vercel proje/takım, GitHub fork ve dal, Worker adresi, B2 kova adı, Vercel ortam
   değişkenleri sayfasının doğrudan linki.
@@ -254,9 +255,9 @@ hatalardan çıkarıldı (ayrıntı: `docs/HATALAR.md`, her satırda neden ve ö
 
 ## 10. Her oturumda
 
-- Önce açık hata bildirimleri (`soru_bildirimleri`, CLAUDE.md'deki sorgu): kullanıcı çözerken "⚑ Hata bildir" ile
+- Önce açık hata bildirimleri (`soru_bildirimleri`, docs/SORU-ANALIZ.md'deki sorgu): kullanıcı çözerken "⚑ Hata bildir" ile
   not bırakır; görüntüyle kontrol et, düzelt, `cozuldu_at` yaz.
-- "Analizimi yap" → CLAUDE.md'deki analiz sorguları (`v_konu_performans`, `v_konu_oncelik`).
+- "Analizimi yap" → docs/SORU-ANALIZ.md'deki analiz sorguları (`v_konu_performans`, `v_konu_oncelik`).
 - Büyük veri düzeltmesinden sonra güncel yedek al.
 
 ---

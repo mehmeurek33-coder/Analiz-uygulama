@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-PDF GIRIS DENETIMI — her yeni PDF'te, aktarimdan ONCE calistir (CLAUDE.md "PDF geldiginde").
+PDF GIRIS DENETIMI — her yeni PDF'te, aktarimdan ONCE calistir (docs/SORU-ANALIZ.md "PDF geldiginde").
 
   python3 -I pdf_denetim.py sayfa <pdf> <cikti_dizini>      # 1. asama: sayfa duzeyi
   python3 -I pdf_denetim.py yapi  <D> [<bolumler.json>]     # 2. asama: yapi.json (soru duzeyi)

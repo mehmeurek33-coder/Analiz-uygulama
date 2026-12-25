@@ -32,7 +32,7 @@ cp scripts/ocr/bolumler_ornek_tts_mikro.py $S/araclar/bolumler.py   # sonra yeni
    biçiminde). Şüpheli sorular sayfa görüntüsüyle kontrol edilip düzeltme dosyasıyla yamanır.
 5. **`aciklama.py`** — her sorunun altındaki kitap açıklamasını çıkarır (`aciklamalar.json`),
    `hazir/*.json`'a eklenir.
-6. `scripts/soru-ekle.ts` ile SQL üret ve çalıştır (CLAUDE.md).
+6. `scripts/soru-ekle.ts` ile SQL üret ve çalıştır (docs/SORU-ANALIZ.md).
 7. **Açıklama görüntüleri** (tablo/şekil olduğu gibi, OCR hatası yok):
    - `ocr_tsv.sh <pdf> <pdf_sayfa> <kitap_sayfa> <scratchpad> [eşik]` — sütun PNG'lerini saklar,
      satır konumlu TSV üretir. **`OMP_THREAD_LIMIT=1` ver**, yoksa paralel tesseract kilitlenir.
