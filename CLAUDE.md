@@ -38,3 +38,4 @@ Durum: Mikrobiyoloji (221 paket) ve Farmakoloji (202 paket) hazır, ikisi de yay
   `scripts/` Next'in tip denetiminin dışında; aracı değiştirirsen ayrıca dene.
 - Kullanıcıya Türkçe, kısa ve sade yaz. **Bir sitede yapacağı adımları anlatırken her adıma doğrudan link ver**;
   kullanıcı mobilde, menü menü aramak zor.
+- **Daha iyi bir fikrin varsa her işte kısaca öner** (kullanıcı kararı, 25.12.2026). İsteneni yazıldığı gibi yap, öneriyi ayrıca söyle.
