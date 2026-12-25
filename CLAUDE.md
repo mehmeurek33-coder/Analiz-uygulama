@@ -1,5 +1,9 @@
 # Soru Analiz — Claude için çalışma notları
 
+> **GELİŞTİRME ŞİMDİLİK DURDURULDU (25.12.2026, kullanıcı kararı).** Bu uygulama artık geliştirilmiyor. Oturum başında
+> hata bildirimlerine BAKMA (aşağıdaki "Oturum başında" bölümü geçersiz), kendiliğinden düzeltme ya da iyileştirme yapma.
+> Kullanıcı bu uygulama için açıkça bir şey isterse yap. Aşağıdaki notlar başvuru için duruyor.
+
 Tek kişilik TUS soru çözme ve analiz uygulaması (Next.js + Supabase). Kullanıcı soru PDF'lerini
 sohbete gönderir; Claude soruları ayrıştırıp veritabanına ekler, kullanıcı uygulamada çözer,
 Claude istendiğinde sonuçları analiz eder. Uygulama içi Anthropic API ile yükleme isteğe bağlıdır
